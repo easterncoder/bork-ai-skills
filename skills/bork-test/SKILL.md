@@ -9,7 +9,7 @@ Validate affected user journeys against the issue/PR requirements. Apply the sha
 
 ## Ownership and Inputs
 
-Under `bork-goodcode`, run as an owner-executed skill after both review/fix workers stop, before publication and cleanup. Accept its dedicated worktree, explicit PR identity, reviewed HEAD/base, requirements, scoped instructions, current `validation_path`, and unique absolute result path outside the disposable worktree. Do not initialize a review cycle, change `.status` or `.review`, edit tracked source/tests/configuration, commit, push, promote, or post externally. Goodcode owns the lifecycle; only `bork-fix` changes source after reviewer verification.
+Under `bork-goodcode`, run after both review/fix workers stop, before publication and cleanup. Accept its dedicated worktree, explicit PR identity, reviewed HEAD/base, requirements, scoped instructions, current `validation_path`, and unique absolute result path outside the disposable worktree. When launched in a terminal, use the supplied task identity and write the receipt acknowledgment if the driver requires one. Do not initialize a review cycle, change `.status` or `.review`, edit tracked source/tests/configuration, commit, push, promote, or post externally. Goodcode owns the lifecycle; only `bork-fix` changes source after reviewer verification.
 
 Standalone invocation uses an explicitly identified checkout/commit and test environment. Preserve existing changes; identify actual dirty inputs when present. Report results without claiming review completion or authorization for fixes. Store evidence in a task-owned directory outside disposable worktrees and never stage it.
 
@@ -30,7 +30,7 @@ Standalone invocation uses an explicitly identified checkout/commit and test env
 
 ## Result and Handoff
 
-Atomically write the result at the supplied path before returning. Include explicit PR/repository/worktree identity, run/cycle when orchestrated, timestamp, tested HEAD/base and source input hashes, served build provenance, relevant environment/configuration/dependency/fixture evidence, scenario requirements, commands or browser steps, tool versions, expected/actual results, log/artifact paths, reuse decisions, instruction dispositions, candidate defects, blockers/recovery actions, and owned process/fixture cleanup outcomes. Never record secrets.
+Atomically write the result at the supplied path before returning. Include explicit PR/repository/worktree identity, supplied run/cycle/task identity, timestamp, tested HEAD/base and source input hashes, served build provenance, relevant environment/configuration/dependency/fixture evidence, scenario requirements, commands or browser steps, tool versions, expected/actual results, log/artifact paths, reuse decisions, instruction dispositions, candidate defects, blockers/recovery actions, and owned process/fixture cleanup outcomes. Never record secrets.
 
 Use `passed`, `failed`, `blocked`, or `not_applicable` for each scenario and the overall result. Overall `passed` requires every required scenario to pass and required cleanup to succeed. Use `failed` for an observed product acceptance failure with actionable reproduction evidence; use `blocked` for unavailable or inconclusive required validation or cleanup. Overall `not_applicable` requires an explicit scope explanation for both E2E and browser checks with no required coverage omitted. Keep all other scenario outcomes visible when the overall result is blocked.
 

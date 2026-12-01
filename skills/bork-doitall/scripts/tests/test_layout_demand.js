@@ -91,6 +91,51 @@ test('private tmux demand lifecycle supports turnover, repeated passes and arbit
   });
 });
 
+/** Exercise the production test launcher, terminal outcomes and pane cleanup. */
+test('private tmux launches a test pane after the tandem and releases it with the test result', {skip: cp.spawnSync('tmux', ['-V']).status !== 0}, async () => {
+  await fixture(150, 40, async f => {
+    f.action('create', {driver: 'tmux', context: f.context, coordinator: f.coordinator, concurrency: 1, cwd: f.directory, run_id: 'testing-gate'});
+    const master = f.action('claim', identity('master', 1));
+    const original = f.action('inspect').snapshot.panes[master.id];
+    for (const role of ['review', 'fix']) f.action('claim', identity(role, 1));
+    assert.match(f.action('claim', identity('test', 1), false).error, /cannot share a target slot/);
+    for (const role of ['review', 'fix']) release(f, role, 1);
+
+    for (const [index, status] of ['failed', 'passed', 'not_applicable', 'blocked'].entries()) {
+      const resultPath = path.join(f.directory, `test-result-${index}.json`);
+      const exitRecord = path.join(f.directory, `test-exit-${index}.json`);
+      const job = path.join(f.directory, `test-job-${index}.json`);
+      const launch = path.join(f.directory, `test-launch-${index}.json`);
+      const task = identity('test', 1, index + 1);
+      fs.writeFileSync(job, JSON.stringify({argv: [process.execPath, '-e', 'require("node:fs").writeFileSync(process.argv[1], process.argv[2]); console.log("bork-test fixture");', resultPath, JSON.stringify({status})], exit_record: exitRecord}));
+      fs.writeFileSync(launch, JSON.stringify({...f.context, ...task, cwd: f.directory, layout_record: f.record, session_name: 'testing-gate', shell: 'posix', job}));
+      const response = cp.spawnSync(process.execPath, [path.resolve(__dirname, '../tmux.js'), 'launch', launch], {encoding: 'utf8'});
+      assert.equal(response.status, 0, response.stdout + response.stderr);
+      const {pane} = JSON.parse(response.stdout).result;
+      const {record, snapshot} = f.action('inspect');
+      assert.equal(record.resources['test:1'].id, pane);
+      assert.equal(snapshot.panes[master.id].pid, original.pid);
+      assert.equal(snapshot.panes[pane].height, original.height);
+      assert.ok(snapshot.panes[pane].x > snapshot.panes[master.id].x);
+      assert.equal(f.tmux('display-message', '-p', '-t', pane, '#{pane_title}'), 'bork-test');
+      const deadline = Date.now() + 5000;
+      while (f.tmux('display-message', '-p', '-t', pane, '#{pane_dead}') !== '1') {
+        assert.ok(Date.now() < deadline, 'test worker did not exit');
+        await new Promise(resolve => setTimeout(resolve, 20));
+      }
+      assert.equal(JSON.parse(fs.readFileSync(exitRecord)).exit_code, 0);
+      assert.match(f.tmux('capture-pane', '-p', '-S', '-1000', '-t', pane), /bork-test fixture/);
+      const releaseInput = {result_path: resultPath, results_verified: true, worker_stopped: true, descendants_stopped: true};
+      const error = f.action('release', {...releaseInput, placement: 'master:1', task_id: master.task_id, result_path: path.join(f.directory, 'result.json')}, false);
+      assert.match(error.error, /Release child panes/);
+      f.action('release', {...releaseInput, placement: 'test:1', task_id: task.task_id});
+      assert.deepEqual(f.action('inspect').snapshot.panes[master.id], original);
+    }
+    release(f, 'master', 1);
+    f.action('cleanup', {results_verified: true, descendants_stopped: true});
+  });
+});
+
 /** Reserve headroom without opening placeholders and wake capacity after release. */
 test('private tmux admission queues capacity without deadlocking review/fix', {skip: cp.spawnSync('tmux', ['-V']).status !== 0}, () => {
   fixture(120, 22, f => {

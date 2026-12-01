@@ -37,8 +37,8 @@ function launch(data, inputPath) {
     throw new Error("Working directory missing.");
   }
   role = c.clone(require("./terminal.js").field(data, "role"));
-  if (!c.in_array(role, ["master", "review", "fix"], true)) {
-    throw new Error("Only master, review or fix sessions may be launched.");
+  if (!c.in_array(role, ["master", "review", "fix", "test"], true)) {
+    throw new Error("Only master, review, fix or test sessions may be launched.");
   }
   job = c.clone(require("./terminal.js").readInput(require("./terminal.js").field(data, "job")));
   require("./terminal.js").validateJob(job);

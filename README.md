@@ -97,7 +97,7 @@ If you report running inside hc, Herdr, tmux or Screen but the tool process lack
 
 Each skill retains its own authorization boundaries. Doitall displays a plan and requires a separate `go`, defaults to `REVIEWER=NONE`, and merges only with approved `DOMERGE`. Prify and goodcode have their documented publication behavior. Ghreview asks before posting its completed review. Review and fix use their coordination contract.
 
-Goodcode invokes `bork-test` after review and fixes converge, before declaring success or removing its worktree. Required E2E/browser checks must pass against the identified implementation; failures return through review and fix, and unavailable required validation blocks completion. Test evidence is retained through `validation.json`. Entry paths that skip goodcode also skip this testing gate and are reported as untested.
+Goodcode invokes `bork-test` after review and fixes converge, before declaring success or removing its worktree. Terminal runs give the tester its own pane or attachable session. Native runs and legacy v1 layouts run it in goodcode's session. Required E2E/browser checks must pass against the identified implementation; failures return through review and fix, and unavailable required validation blocks completion. Test evidence is retained through `validation.json`. Entry paths that skip goodcode also skip this testing gate and are reported as untested.
 
 ## Repository layout
 
@@ -175,7 +175,7 @@ node scripts/release.js --check
 
 ## Visible workflow layout
 
-New visual batches use the [version 2 demand layout](skills/bork-doitall/references/layout.md). Concurrency is a ceiling of one to three targets. Creation records the existing coordinator area and opens no worker panes; each role appears immediately before its actual launch and disappears after durable result acceptance and verified worker shutdown. The coordinator stays on the left, with active target groups on the right. A master fills its group until tandem roles exist; when both review and fix exist, review sits above fix. Logical admission reserves headroom for both roles without opening panes.
+New visual batches use the [version 2 demand layout](skills/bork-doitall/references/layout.md). Concurrency is a ceiling of one to three targets. Creation records the existing coordinator area and opens no worker panes. Each role appears immediately before its launch and disappears after durable result acceptance and verified worker shutdown. The coordinator stays on the left, with active target groups on the right. A master fills its group until a worker launches. When both review and fix exist, review sits above fix. After both close, the test pane fills the right half beside the master. Logical admission reserves headroom for review and fix without opening panes.
 
 Helpers journal ownership and stable role slots, preserve surviving pane identities, and retain uncertain mutations for inspection. Tmux uses the coordinator's existing window; Herdr TUI uses its existing tab. Version 1 journals keep their fixed shell placeholders for the whole run. Existing approved runs retain their recorded lifecycle. Headless hc has no visual tree and does not implicitly open the App.
 

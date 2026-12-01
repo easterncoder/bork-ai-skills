@@ -156,7 +156,7 @@ function hcAction(action, input, run) {
       throw new Error("hc roles require an interactive provider command.");
     }
     hcCapabilities(run);
-    if (!c.in_array(c.get(input, "role") ?? "", ["master", "review", "fix"], true) || !c.truth(c.preg_match("/^[a-z0-9_-]{1,32}$/D", require("./terminal.js").field(input, "name"))) || !c.is_dir(require("./terminal.js").field(input, "cwd"))) {
+    if (!c.in_array(c.get(input, "role") ?? "", ["master", "review", "fix", "test"], true) || !c.truth(c.preg_match("/^[a-z0-9_-]{1,32}$/D", require("./terminal.js").field(input, "name"))) || !c.is_dir(require("./terminal.js").field(input, "cwd"))) {
       throw new Error("Invalid hc role, name or working directory.");
     }
     server = c.clone(hcReply(["server", "status"], run));

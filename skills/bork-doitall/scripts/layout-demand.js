@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const {borkLayoutGeometry} = require('./layout-plan.js');
+const workerRoles = ['review', 'fix', 'test'];
 
 /** Validate a demand topology and return compact active slot/role groups. */
 function groupsFor(topology, concurrency) {
@@ -9,9 +10,10 @@ function groupsFor(topology, concurrency) {
   const groups = [];
   for (const [slotText, roles] of Object.entries(topology)) {
     const slot = Number(slotText);
-    if (!Number.isInteger(slot) || String(slot) !== slotText || slot < 1 || slot > concurrency || !Array.isArray(roles) || new Set(roles).size !== roles.length || !roles.includes('master') || roles.some(role => !['master', 'review', 'fix'].includes(role))) {
+    if (!Number.isInteger(slot) || String(slot) !== slotText || slot < 1 || slot > concurrency || !Array.isArray(roles) || new Set(roles).size !== roles.length || !roles.includes('master') || roles.some(role => role !== 'master' && !workerRoles.includes(role))) {
       throw new Error('Demand topology requires unique roles and a master in each stable slot.');
     }
+    if (roles.includes('test') && roles.length > 2) throw new Error('Test and review/fix panes cannot share a target slot.');
     groups.push({slot, roles});
   }
   return groups.sort((a, b) => a.slot - b.slot);
@@ -46,7 +48,7 @@ function demandPlan(concurrency, area, topology = {}, gap = 1, reservePair = fal
     const x = area.x + left + gap;
     const key = `master:${group.slot}`;
     slots[key] = {x, y, width, height};
-    const roles = ['review', 'fix'].filter(role => group.roles.includes(role));
+    const roles = workerRoles.filter(role => group.roles.includes(role));
     if (roles.length) {
       const masterWidth = Math.floor((width - gap) / 2);
       slots[key].width = masterWidth;
@@ -135,7 +137,7 @@ function ownedTree(plan, resources) {
     return {x, y, width: Math.max(...children.map(child => child.x + child.width)) - x, height: Math.max(...children.map(child => child.y + child.height)) - y, axis, children};
   }
   const groups = groupsFor(plan.topology, plan.concurrency).map(group => {
-    const roles = ['review', 'fix'].filter(role => group.roles.includes(role)).map(role => leaf(`${role}:${group.slot}`));
+    const roles = workerRoles.filter(role => group.roles.includes(role)).map(role => leaf(`${role}:${group.slot}`));
     return container('row', [leaf(`master:${group.slot}`), ...(roles.length ? [container('column', roles)] : [])]);
   });
   return container('row', [leaf('coordinator'), ...(groups.length ? [container('column', groups)] : [])]);
@@ -304,7 +306,7 @@ function claim(input, record) {
   const snapshot = verify(record);
   const {role, slot, target_id: target, task_id: task} = input;
   const key = `${role}:${slot}`;
-  if (!['master', 'review', 'fix'].includes(role) || !Number.isInteger(slot) || slot < 1 || slot > record.plan.concurrency || typeof task !== 'string' || !task || typeof target !== 'string' || !target) throw new Error('Invalid demand claim identity.');
+  if ((role !== 'master' && !workerRoles.includes(role)) || !Number.isInteger(slot) || slot < 1 || slot > record.plan.concurrency || typeof task !== 'string' || !task || typeof target !== 'string' || !target) throw new Error('Invalid demand claim identity.');
   if (record.resources[key]) throw new Error('Placement already exists; reconcile its original worker.');
   const master = record.resources[`master:${slot}`];
   if (role !== 'master' && (!master || master.target_id !== target)) throw new Error('Role target does not match its live master.');
@@ -319,7 +321,7 @@ function claim(input, record) {
   const plan = planFor(record, topology);
   let parent;
   if (role === 'master') parent = Object.keys(record.resources).find(value => value.startsWith('master:')) ?? 'coordinator';
-  else parent = record.resources[`${role === 'review' ? 'fix' : 'review'}:${slot}`] ? `${role === 'review' ? 'fix' : 'review'}:${slot}` : `master:${slot}`;
+  else parent = workerRoles.map(worker => `${worker}:${slot}`).find(placement => record.resources[placement]) ?? `master:${slot}`;
   const pane = snapshot.panes[record.resources[parent].id];
   const horizontal = role === 'master' ? parent === 'coordinator' : parent.startsWith('master:');
   const operation = {parent, new: key, direction: horizontal ? 'right' : 'down', size: Math.max(1, Math.floor(((horizontal ? pane.width : pane.height) - gap(record)) / 2))};
@@ -372,11 +374,12 @@ function release(input, record) {
   const stat = fs.lstatSync(input.result_path);
   if (!stat.isFile() || stat.isSymbolicLink()) throw new Error('Release result must be a regular durable file.');
   const result = JSON.parse(fs.readFileSync(input.result_path, 'utf8'));
-  if (!['complete', 'good', 'blocked'].includes(result.status)) throw new Error('Release requires a terminal role result.');
-  if (input.placement.startsWith('master:') && ['review', 'fix'].some(role => record.resources[`${role}:${input.placement.split(':')[1]}`])) throw new Error('Release tandem children before their master.');
+  const [role, slot] = input.placement.split(':');
+  const terminalStatuses = role === 'test' ? ['passed', 'failed', 'blocked', 'not_applicable'] : ['complete', 'good', 'blocked'];
+  if (!terminalStatuses.includes(result.status)) throw new Error('Release requires a terminal role result.');
+  if (role === 'master' && workerRoles.some(worker => record.resources[`${worker}:${slot}`])) throw new Error('Release child panes before their master.');
   require('./layout.js').borkLayoutIdle(record, input.placement);
   const topology = topologyFor(record.resources);
-  const [role, slot] = input.placement.split(':');
   topology[slot] = topology[slot].filter(value => value !== role);
   if (!topology[slot].length) delete topology[slot];
   record.pending = {kind: 'close', key: input.placement, resource, desired_plan: planFor(record, topology), before: snapshot, result_path: input.result_path};

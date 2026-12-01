@@ -74,7 +74,7 @@ function launchScreen(data, path) {
   role = c.clone(require("./terminal.js").field(data, "role"));
   name = c.clone(require("./terminal.js").field(data, "session_name"));
   cwd = c.clone(require("./terminal.js").field(data, "cwd"));
-  if (!c.in_array(role, ["master", "review", "fix"], true) || !c.truth(c.preg_match("/^[a-zA-Z0-9_-]+$/D", name)) || !c.is_dir(cwd)) {
+  if (!c.in_array(role, ["master", "review", "fix", "test"], true) || !c.truth(c.preg_match("/^[a-zA-Z0-9_-]+$/D", name)) || !c.is_dir(cwd)) {
     throw new Error("Invalid Screen role, session name or working directory.");
   }
   require("./terminal.js").validateJob(require("./terminal.js").readInput(require("./terminal.js").field(data, "job")));

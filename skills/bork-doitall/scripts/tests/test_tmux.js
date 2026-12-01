@@ -275,7 +275,7 @@ class DoitallTests extends Fixture {
         "role": role
       });
       this.assertFalse(result.ok);
-      this.assertIn("Only master, review or fix sessions", result.error);
+      this.assertIn("Only master, review, fix or test sessions", result.error);
     }
   }
   test_goodcode_workers_have_separate_sessions() {
